@@ -1,11 +1,12 @@
 """Launchpad 실데이터 패널: 지수·금리/환율/원자재·관심종목·일정·핵심 뉴스.
 
-기존 수집·캐시를 재사용한다. 가격 이력은 8번 관심종목(views.watch)의 15분 캐시,
-일정은 3번 경제 캘린더의 build_events, 뉴스는 7번의 load_feeds(15분 캐시),
+기존 수집·캐시를 재사용한다. 가격 이력은 최근 10일치를 묶음 요청 1회로 받아
+15분 캐시하고(실패분은 캐시하지 않음), 일정은 3번 경제 캘린더의 build_events,
+뉴스는 7번의 load_feeds(15분 캐시),
 미국 2년 금리는 2번 금리·채권의 FRED 캐시를 쓴다. 패널마다 실패를 격리한다.
 """
 import html
-from concurrent.futures import ThreadPoolExecutor
+import time
 from datetime import date, timedelta
 
 import pandas as pd
@@ -32,18 +33,74 @@ def _watch_symbols():
     return [s for s, _ in DEFAULT][:WATCH_MAX]
 
 
-def _histories(symbols):
-    """종목별 일별 종가 이력. 8번 관심종목과 같은 캐시를 쓰고, 실패한 종목은 빈 표."""
-    from views import watch as W
+_HIST_CACHE = {}          # sym -> (조회 시각, 종가 표). 성공한 것만 넣는다.
+_HIST_TTL = 15 * 60
 
-    def one(sym):
+
+def _batch_histories(symbols):
+    """여러 종목을 Yahoo에 한 번의 묶음 요청으로 조회한다(최근 10일치면 충분).
+
+    종목마다 따로, 그것도 2년치를 8개씩 병렬로 부르면 첫 화면을 열 때
+    요청이 몰려 Yahoo가 일부를 막고, 그 빈 결과가 캐시에 남아 새로고침해도
+    한동안 비어 보인다. 묶음 요청 1회로 줄이는 것이 핵심이다.
+    """
+    import yfinance as yf
+    df = yf.download(list(symbols), period="10d", interval="1d",
+                     group_by="ticker", auto_adjust=True,
+                     progress=False, threads=False)
+    out = {}
+    if df is None or df.empty:
+        return out
+    for sym in symbols:
         try:
-            return sym, W._hist(sym)
-        except Exception:
-            return sym, pd.DataFrame()
+            sub = df[sym] if isinstance(df.columns, pd.MultiIndex) else df
+        except KeyError:
+            continue
+        if "Close" not in sub:
+            continue
+        sub = sub[["Close"]].dropna(subset=["Close"]).copy()
+        sub.index = pd.to_datetime(sub.index).tz_localize(None).normalize()
+        if len(sub) >= 2:
+            out[sym] = sub
+    return out
 
-    with ThreadPoolExecutor(max_workers=8) as ex:
-        return dict(ex.map(one, symbols))
+
+def _histories(symbols):
+    """종목별 최근 종가 이력. 실패한 종목은 빈 표로 두고 캐시하지 않는다.
+
+    실패를 캐시하면 일시적인 제한이 풀린 뒤에도 새로고침할 때마다 빈칸이
+    남으므로, 성공한 종목만 15분 캐시하고 실패분은 다음 조회에서 다시 시도한다.
+    묶음 요청에서 빠진 종목은 한 번씩 순서대로 재시도한다.
+    """
+    now = time.time()
+    out, need = {}, []
+    for sym in symbols:
+        hit = _HIST_CACHE.get(sym)
+        if hit and now - hit[0] < _HIST_TTL:
+            out[sym] = hit[1]
+        else:
+            need.append(sym)
+    if need:
+        try:
+            got = _batch_histories(need)
+        except Exception:
+            got = {}
+        missing = [s for s in need if s not in got]
+        if missing:
+            from sources.yahoo import price_history
+            for sym in missing:
+                try:
+                    h = price_history(sym, "10d")
+                except Exception:
+                    continue
+                if h is not None and len(h) >= 2:
+                    got[sym] = h
+        for sym, h in got.items():
+            _HIST_CACHE[sym] = (now, h)
+            out[sym] = h
+        for sym in need:
+            out.setdefault(sym, pd.DataFrame())
+    return out
 
 
 def _last_two(h):

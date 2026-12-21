@@ -29,6 +29,7 @@ def _reload_changed_modules():
 _reload_changed_modules()
 
 from views import briefing, calendar, chat, connections, earnings, holdings, macro, market_map, news, rates, valuation, watch
+from views import launchpad as launchpad_view
 from core import commands, context
 from views.placeholder import make
 
@@ -102,8 +103,9 @@ def launchpad():
     context.reset("Launchpad")
     _note_loaded()
     st.title("🚀 Launchpad")
-    st.caption("오늘의 관제 화면 · 위 명령줄에 `NVDA EEO`, `삼성전자 GP`, `WEI`, `WATC`처럼 입력하면 바로 이동합니다. "
-               "실제 데이터 패널(지수·일정·뉴스·경고)은 다음 단계에서 붙입니다.")
+    st.caption("오늘의 관제 화면 · 위 명령줄에 `NVDA EEO`, `삼성전자 GP`, `WEI`, `WATC`처럼 입력하면 바로 이동합니다.")
+    launchpad_view.panels()
+    st.markdown("---")
     sec = _loaded()
     if sec:
         st.info(f"로딩된 종목: **{sec['symbol']} {sec['name']}** — 명령줄에 기능 코드만 입력해도 이 종목 기준으로 이동합니다.")

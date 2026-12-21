@@ -1,0 +1,9 @@
+streamlit>=1.40
+pandas
+requests
+altair
+tzdata
+yfinance
+plotly
+lxml
+anthropic>=2.23

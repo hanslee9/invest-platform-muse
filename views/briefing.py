@@ -10,6 +10,7 @@ from config.briefing_links import CHECKED, LINKS, REMOVED
 from config.news_feeds import TOPICS
 from config.watchlist import DEFAULT
 from core import context
+from core.loaded import apply_loaded
 from core.ui import card, red_neg
 from sources import ai
 from views import news as NV
@@ -174,6 +175,8 @@ def links_page():
 
 # ─────────────────────────────────────────────
 def render():
+    # 종합 브리핑은 earn_tickers, 헤드라인은 news_tickers/news_pick을 씀
+    apply_loaded(st.session_state, "news_tickers", "news_pick", pick_as_name=True)
     sub = st.segmented_control("보기", SUBS, default=SUBS[0], key="brief_sub", label_visibility="collapsed") or SUBS[0]
     context.add("하위 메뉴", sub)
     if sub == SUBS[0]:

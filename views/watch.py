@@ -11,6 +11,7 @@ import streamlit as st
 
 from config.benchmarks import BENCHMARKS
 from config.watchlist import DEFAULT
+from core.loaded import apply_loaded
 from core.secrets import scrub
 from core.ui import ACCENT, NEG, card, line_chart, memo_box, show_table
 from sources.yahoo import _num, holders, price_history
@@ -340,6 +341,7 @@ def memos(rows, bench_rows, data, symbols, today):
 # 화면
 # ─────────────────────────────────────────────
 def render():
+    apply_loaded(st.session_state, "watch_tickers", "watch_pick", pick_as_name=True)
     default = st.session_state.get("earn_tickers") or ", ".join(s for s, _ in DEFAULT)
     raw = st.text_input("관심 종목 (4번과 같은 형식, 쉼표로 구분)", value=default, key="watch_tickers")
     symbols = list(dict.fromkeys(x.strip().upper() for x in raw.split(",") if x.strip()))[:20]

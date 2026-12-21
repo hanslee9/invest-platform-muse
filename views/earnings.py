@@ -9,6 +9,7 @@ import streamlit as st
 
 from config.guidance import GUIDANCE
 from config.watchlist import DEFAULT, NAMES
+from core.loaded import apply_loaded
 from core.secrets import scrub
 from core.ui import NEG, bar_chart, card, line_chart, memo_box, show_table
 from sources.yahoo import PARTS, _num, earnings_bundle, empty_bundle
@@ -944,6 +945,7 @@ def memo(data, today):
 # 페이지
 # ─────────────────────────────────────────────
 def render():
+    apply_loaded(st.session_state, "earn_tickers", "earn_pick")
     default = ", ".join(s for s, _ in DEFAULT)
     raw = st.text_input("관심 종목 (Yahoo Finance 코드, 쉼표로 구분 · 한국 종목은 005930.KS처럼)",
                         value=default, key="earn_tickers")

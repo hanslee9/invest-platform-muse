@@ -10,6 +10,7 @@ import streamlit as st
 
 from config.institutions import CUSIP, INSTITUTIONS
 from config.watchlist import DEFAULT
+from core.loaded import apply_loaded
 from core.secrets import scrub
 from core.ui import ACCENT, NEG, card, memo_box, red_neg, show_table
 from sources import sec
@@ -401,6 +402,9 @@ def memo(mx, kr_rows):
 
 # ─────────────────────────────────────────────
 def render():
+    # 상위 보유 기관 선택은 미국 종목만 받으므로 국내 종목은 목록에만 넣음
+    apply_loaded(st.session_state, "hold_tickers", "hold_pick",
+                 pick_filter=lambda y: not y.endswith((".KS", ".KQ")))
     default = st.session_state.get("earn_tickers") or ", ".join(s for s, _ in DEFAULT)
     raw = st.text_input("관심 종목 (4번과 같은 형식, 쉼표로 구분)", value=default, key="hold_tickers")
     symbols = list(dict.fromkeys(x.strip().upper() for x in raw.split(",") if x.strip()))[:20]

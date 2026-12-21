@@ -149,6 +149,7 @@ def _on_command():
 
 def _clear_loaded():
     st.session_state.pop("loaded_security", None)
+    st.session_state.pop("_loaded_applied", None)  # 같은 종목 재로딩 시 다시 반영
 
 
 def command_bar(current_path):

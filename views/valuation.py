@@ -9,6 +9,7 @@ import pandas as pd
 import streamlit as st
 
 from config.watchlist import DEFAULT
+from core.loaded import apply_loaded
 from core.secrets import scrub
 from core.ui import ACCENT, NEG, card, line_chart, memo_box, red_neg, show_table
 from sources.fred import fred_series
@@ -421,6 +422,7 @@ def memo(ratios, m, rows):
 
 # ─────────────────────────────────────────────
 def render():
+    apply_loaded(st.session_state, "val_tickers", "val_pick")
     default = st.session_state.get("earn_tickers") or ", ".join(s for s, _ in DEFAULT)
     raw = st.text_input("관심 종목 (4번과 같은 형식, 쉼표로 구분)", value=default, key="val_tickers")
     symbols = list(dict.fromkeys(x.strip().upper() for x in raw.split(",") if x.strip()))[:20]
